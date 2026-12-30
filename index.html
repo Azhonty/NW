@@ -2,16 +2,18 @@
 <html lang="ru"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>С Новым годом!</title>
-<style>html,body{margin:0;height:100%;overflow:hidden;background:linear-gradient(#061033,#27408b)}canvas{display:block;touch-action:manipulation}
+<style>html,body{margin:0;height:100%;overflow:hidden;background:linear-gradient(#061033,#27408b)}canvas{display:block;touch-action:none;user-select:none;-webkit-user-select:none}
 #t{position:fixed;left:0;right:0;top:14%;text-align:center;color:#fff;font:bold min(9vw,48px) Georgia,serif;text-shadow:0 0 18px #ffd84a;pointer-events:none;padding:0 12px}</style>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 </head><body>
-<div id="t">Нажми на экран ✨</div>
+<div id="t"></div>
 <audio id="m" src="newyear.mp3" loop preload="auto"></audio>
 <script>
 const R=new THREE.WebGLRenderer({antialias:true,alpha:true});R.setPixelRatio(Math.min(devicePixelRatio,2));document.body.appendChild(R.domElement);
 const S=new THREE.Scene(),C=new THREE.PerspectiveCamera(45,1,.1,300);
-function size(){R.setSize(innerWidth,innerHeight);C.aspect=innerWidth/innerHeight;C.updateProjectionMatrix();const d=Math.max(27,10.5/(.414*C.aspect));C.position.set(0,d*.3,d);C.lookAt(0,4.5,0)}
+let yaw=0,pitch=null,zoom=1,dist=30;
+function cam(){const d=dist*zoom,h=Math.hypot(d,dist*.3*zoom-4.5*zoom),p=pitch===null?Math.atan2(dist*.3-4.5,dist):pitch;C.position.set(Math.sin(yaw)*Math.cos(p)*h,4.5+Math.sin(p)*h,Math.cos(yaw)*Math.cos(p)*h);C.lookAt(0,4.5,0)}
+function size(){R.setSize(innerWidth,innerHeight);C.aspect=innerWidth/innerHeight;C.updateProjectionMatrix();dist=Math.max(27,10.5/(.414*C.aspect));cam()}
 onresize=size;size();
 S.add(new THREE.HemisphereLight(0xbfd4ff,0x334466,.8));const sun=new THREE.DirectionalLight(0xfff1d0,.7);sun.position.set(5,12,10);S.add(sun);
 const M=c=>new THREE.MeshLambertMaterial({color:c});
@@ -55,7 +57,16 @@ const pos=new Float32Array(1800);for(let i=0;i<600;i++){pos.set([Math.random()*4
 const sg=new THREE.BufferGeometry();sg.setAttribute('position',new THREE.BufferAttribute(pos,3));
 S.add(new THREE.Points(sg,new THREE.PointsMaterial({color:0xffffff,size:.16})));
 let t0=null;const T=document.getElementById('t');
-R.domElement.onclick=()=>{document.getElementById('m').play().catch(()=>{});if(t0===null||performance.now()-t0>20000)t0=performance.now()};
+// вращение пальцем и масштаб двумя пальцами
+const E=R.domElement,pts=new Map();let moved=0,gap=0;
+E.onpointerdown=v=>{if(!pts.size)moved=0;pts.set(v.pointerId,[v.clientX,v.clientY]);E.setPointerCapture(v.pointerId);gap=0};
+E.onpointermove=v=>{const o=pts.get(v.pointerId);if(!o)return;const dx=v.clientX-o[0],dy=v.clientY-o[1];pts.set(v.pointerId,[v.clientX,v.clientY]);moved+=Math.abs(dx)+Math.abs(dy);
+ if(pts.size===1){if(pitch===null)pitch=Math.atan2(dist*.3-4.5,dist);yaw-=dx*.008;pitch=Math.max(.02,Math.min(1.5,pitch+dy*.008))}
+ else{const[a,b]=[...pts.values()],g=Math.hypot(a[0]-b[0],a[1]-b[1]);if(gap&&g)zoom=Math.max(.4,Math.min(1.8,zoom*gap/g));gap=g}
+ cam()};
+E.onpointerup=E.onpointercancel=v=>{pts.delete(v.pointerId);gap=0};
+E.onwheel=v=>{v.preventDefault();zoom=Math.max(.4,Math.min(1.8,zoom*(1+v.deltaY*.001)));cam()};
+E.onclick=()=>{if(moved>10)return;document.getElementById('m').play().catch(()=>{});if(t0===null||performance.now()-t0>20000)t0=performance.now()};
 function draw(t){
  const e=t0===null?0:(performance.now()-t0)/1000,k=Math.min(1,e/8),q=1-(1-k)**2,glow=Math.max(0,Math.min(1,(e-7)/2));
  tree.rotation.y=t*.0005;
